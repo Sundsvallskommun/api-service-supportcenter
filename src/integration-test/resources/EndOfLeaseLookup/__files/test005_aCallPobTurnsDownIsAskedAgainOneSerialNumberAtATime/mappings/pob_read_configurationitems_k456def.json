@@ -9,6 +9,9 @@
 		"queryParameters": {
 			"Filter": {
 				"equalTo": "SerialNumber=K456DEF"
+			},
+			"limit": {
+				"equalTo": "10000"
 			}
 		},
 		"urlPath": "/pob/configurationitems"

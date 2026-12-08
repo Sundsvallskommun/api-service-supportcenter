@@ -9,6 +9,9 @@
 		"queryParameters": {
 			"Filter": {
 				"matches": "(?=.*SerialNumber=J123ABC(,|$))(?=.*SerialNumber=L789GHI(,|$))SerialNumber=[^,]+,SerialNumber=[^,]+"
+			},
+			"limit": {
+				"equalTo": "10000"
 			}
 		},
 		"urlPath": "/pob/configurationitems"

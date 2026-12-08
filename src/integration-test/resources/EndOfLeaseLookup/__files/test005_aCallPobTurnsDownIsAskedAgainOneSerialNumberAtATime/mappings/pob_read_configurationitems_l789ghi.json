@@ -9,6 +9,9 @@
 		"queryParameters": {
 			"Filter": {
 				"equalTo": "SerialNumber=L789GHI"
+			},
+			"limit": {
+				"equalTo": "10000"
 			}
 		},
 		"urlPath": "/pob/configurationitems"

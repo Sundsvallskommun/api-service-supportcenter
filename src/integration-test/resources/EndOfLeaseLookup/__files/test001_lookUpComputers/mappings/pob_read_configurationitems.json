@@ -9,6 +9,9 @@
 		"queryParameters": {
 			"Filter": {
 				"equalTo": "SerialNumber=J123ABC"
+			},
+			"limit": {
+				"equalTo": "10000"
 			}
 		},
 		"urlPath": "/pob/configurationitems"
