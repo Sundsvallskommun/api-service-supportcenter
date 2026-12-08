@@ -37,12 +37,15 @@ public interface EndOfLeasePOBClient {
 	 * Returns the configuration-items of several serial numbers in one call, as in {@code
 	 * configurationitems?Filter=SerialNumber=A,SerialNumber=B}. Feign percent-encodes the = and , of the filter.
 	 *
+	 * The limit is the same as on the other list calls to POB. Without it POB may cut the answer short, and a serial
+	 * number cut off looks the same as one POB does not know, which costs the computer an attempt.
+	 *
 	 * @param  pobKey the key to use for authorization
 	 * @param  filter the serial numbers, built by
 	 *                {@link POBIntegration#getConfigurationItemsBySerialNumbersForEndOfLease}
 	 * @return        the configuration-items of every serial number POB knows
 	 */
-	@GetMapping(path = "configurationitems?Filter={filter}", produces = APPLICATION_JSON_VALUE)
+	@GetMapping(path = "configurationitems?Filter={filter}&limit=10000", produces = APPLICATION_JSON_VALUE)
 	List<PobPayload> getConfigurationItemsBySerialNumbers(
 		@RequestHeader(AUTHORIZATION) String pobKey,
 		@PathVariable String filter);
