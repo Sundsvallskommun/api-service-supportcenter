@@ -49,6 +49,7 @@ import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.FAILED;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.PENDING;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.SENT;
+import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.UNKNOWN_TO_SYSMAN;
 
 @ExtendWith(MockitoExtension.class)
 class EndOfLeaseDispatchWorkerTest {
@@ -251,16 +252,41 @@ class EndOfLeaseDispatchWorkerTest {
 		assertThat(computerCaptor.getValue().getAttempts()).isEqualTo(MAXIMUM_ATTEMPTS - 1);
 	}
 
+	/**
+	 * The last failure decides how a computer is given up on. One that SysMan turned down on its last attempt is FAILED,
+	 * whatever the attempts before it fell on, since a call that is turned down is something a person can look into.
+	 */
 	@Test
 	void theLastAttemptLeavesTheComputerFailed() {
-		whenPageContains(computer("AB12345", SUNDSVALL, MAXIMUM_ATTEMPTS - 1));
-		when(sysManIntegrationMock.sendMessagesToTargets(eq(SUNDSVALL), any())).thenReturn(emptyList());
+		whenPageContains(computer("AB12345", SUNDSVALL, MAXIMUM_ATTEMPTS - 1).withErrorMessage("SysMan did not recognize the computer name and answered without it"));
+		when(sysManIntegrationMock.sendMessagesToTargets(eq(SUNDSVALL), any())).thenThrow(new ClientProblem(BAD_REQUEST, "Invalid target name"));
 
 		endOfLeaseDispatchWorker.processComputersReadyToSend();
 
 		verify(endOfLeaseComputerRepositoryMock).save(computerCaptor.capture());
 		assertThat(computerCaptor.getValue().getStatus()).isEqualTo(FAILED);
 		assertThat(computerCaptor.getValue().getAttempts()).isEqualTo(MAXIMUM_ATTEMPTS);
+	}
+
+	/**
+	 * A computer SysMan still does not know on its last attempt is one nobody can do anything about, typically one that
+	 * has already been removed from SysMan. It is given up on without being FAILED, whatever the attempts before it fell
+	 * on, so that it does not hold the health endpoint for a person to look at.
+	 */
+	@Test
+	void theLastAttemptOnAComputerSysManDoesNotKnowGivesItUp() {
+		whenPageContains(computer("AB12345", SUNDSVALL, MAXIMUM_ATTEMPTS - 1).withErrorMessage("Invalid target name"));
+		when(sysManIntegrationMock.sendMessagesToTargets(eq(SUNDSVALL), any())).thenReturn(emptyList());
+
+		endOfLeaseDispatchWorker.processComputersReadyToSend();
+
+		verify(endOfLeaseComputerRepositoryMock).save(computerCaptor.capture());
+		assertThat(computerCaptor.getValue())
+			.extracting(EndOfLeaseComputerEntity::getStatus, EndOfLeaseComputerEntity::getAttempts, EndOfLeaseComputerEntity::getErrorMessage)
+			.containsExactly(UNKNOWN_TO_SYSMAN, MAXIMUM_ATTEMPTS, "SysMan did not recognize the computer name and answered without it");
+		verify(endOfLeaseComputerRepositoryMock).findReadyToSend(eq(PENDING), any(), eq(PageRequest.ofSize(PAGE_SIZE)));
+		verify(sysManIntegrationMock).sendMessagesToTargets(eq(SUNDSVALL), any());
+		verifyNoMoreInteractions(endOfLeaseComputerRepositoryMock, sysManIntegrationMock);
 	}
 
 	/**
@@ -316,12 +342,25 @@ class EndOfLeaseDispatchWorkerTest {
 	@Test
 	void givingUpOnAComputerIsReportedButAnOrdinaryAttemptIsNot() {
 		whenPageContains(computer("AB12345", SUNDSVALL, 0), computer("CD67890", SUNDSVALL, MAXIMUM_ATTEMPTS - 1));
-		when(sysManIntegrationMock.sendMessagesToTargets(eq(SUNDSVALL), any())).thenReturn(emptyList());
+		when(sysManIntegrationMock.sendMessagesToTargets(eq(SUNDSVALL), any())).thenThrow(new ClientProblem(BAD_REQUEST, "Invalid target name"));
 
 		endOfLeaseDispatchWorker.processComputersReadyToSend();
 
 		verify(dept44HealthUtilityMock).setHealthIndicatorUnhealthy(eq(JOB_NAME), contains("Gave up on computer name CD67890"));
 		verifyNoMoreInteractions(dept44HealthUtilityMock);
+	}
+
+	/**
+	 * Giving up on a computer SysMan does not know leaves nothing for a person to do, so it is not reported either.
+	 */
+	@Test
+	void givingUpOnAComputerSysManDoesNotKnowIsNotReported() {
+		whenPageContains(computer("AB12345", SUNDSVALL, MAXIMUM_ATTEMPTS - 1));
+		when(sysManIntegrationMock.sendMessagesToTargets(eq(SUNDSVALL), any())).thenReturn(emptyList());
+
+		endOfLeaseDispatchWorker.processComputersReadyToSend();
+
+		verifyNoInteractions(dept44HealthUtilityMock);
 	}
 
 	/**

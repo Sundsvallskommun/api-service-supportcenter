@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -51,11 +52,13 @@ import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.E
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.FAILED;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.PENDING;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.SENT;
+import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.UNKNOWN_TO_SYSMAN;
 
 @ExtendWith(MockitoExtension.class)
 class EndOfLeaseServiceTest {
 
 	private static final String MUNICIPALITY_ID = "2281";
+	private static final Set<EndOfLeaseStatus> GIVEN_UP_ON = EnumSet.of(FAILED, UNKNOWN_TO_SYSMAN);
 	private static final String EXTERNAL_BATCH_ID = "d1f3a8c2-9b7e-4a5f-8c3d-2e6b1a4f7c90";
 	private static final String BATCH_ID = "8f3c1e0a-2b4d-4f2e-9c7a-1d5e6f7a8b9c";
 
@@ -224,15 +227,38 @@ class EndOfLeaseServiceTest {
 		final var serialNumbers = List.of("J123ABC");
 		final var computer = computer("J123ABC", 5, "unknown to POB");
 
-		when(endOfLeaseComputerRepositoryMock.findByStatusAndBatchMunicipalityIdAndSerialNumberIn(FAILED, MUNICIPALITY_ID, serialNumbers))
+		when(endOfLeaseComputerRepositoryMock.findByStatusInAndBatchMunicipalityIdAndSerialNumberIn(GIVEN_UP_ON, MUNICIPALITY_ID, serialNumbers))
 			.thenReturn(List.of(computer));
 
 		final var reset = endOfLeaseService.retryComputersGivenUpOn(MUNICIPALITY_ID, RetryEndOfLeaseComputersRequest.create().withSerialNumbers(serialNumbers));
 
 		assertThat(reset).isOne();
-		verify(endOfLeaseComputerRepositoryMock).findByStatusAndBatchMunicipalityIdAndSerialNumberIn(FAILED, MUNICIPALITY_ID, serialNumbers);
+		verify(endOfLeaseComputerRepositoryMock).findByStatusInAndBatchMunicipalityIdAndSerialNumberIn(GIVEN_UP_ON, MUNICIPALITY_ID, serialNumbers);
 		verify(endOfLeaseComputerRepositoryMock).saveAll(any());
 		verifyNoMoreInteractions(endOfLeaseComputerRepositoryMock, endOfLeaseBatchRepositoryMock);
+	}
+
+	/**
+	 * A computer SysMan did not know may have been sent to the wrong installation because POB named the wrong
+	 * municipality, so it goes back to the lookup run to have POB read again. A FAILED computer named in the same call
+	 * keeps its municipality and goes straight to the dispatch run, as before.
+	 */
+	@Test
+	void retryComputersGivenUpOnSendsAComputerSysManDidNotKnowBackToTheLookup() {
+		final var serialNumbers = List.of("J123ABC", "K456DEF");
+		final var unknownToSysMan = computer("J123ABC", 5, "SysMan did not recognize the computer name").withAssetMunicipalityId("2260").withStatus(UNKNOWN_TO_SYSMAN);
+		final var failed = computer("K456DEF", 5, "Invalid target name").withAssetMunicipalityId("2281");
+
+		when(endOfLeaseComputerRepositoryMock.findByStatusInAndBatchMunicipalityIdAndSerialNumberIn(GIVEN_UP_ON, MUNICIPALITY_ID, serialNumbers))
+			.thenReturn(List.of(unknownToSysMan, failed));
+
+		endOfLeaseService.retryComputersGivenUpOn(MUNICIPALITY_ID, RetryEndOfLeaseComputersRequest.create().withSerialNumbers(serialNumbers));
+
+		assertThat(List.of(unknownToSysMan, failed))
+			.extracting(EndOfLeaseComputerEntity::getStatus, EndOfLeaseComputerEntity::getAssetMunicipalityId)
+			.containsExactly(
+				tuple(PENDING, null),
+				tuple(PENDING, "2281"));
 	}
 
 	/**

@@ -110,14 +110,14 @@ public interface EndOfLeaseComputerRepository extends JpaRepository<EndOfLeaseCo
 	List<EndOfLeaseComputerEntity> findByStatusAndBatchMunicipalityId(EndOfLeaseStatus status, String municipalityId);
 
 	/**
-	 * The same, narrowed to the computers a caller named.
+	 * The computers of a municipality that are in any of the states, narrowed to the ones a caller named.
 	 *
-	 * @param  status         the state to look in
+	 * @param  statuses       the states to look in
 	 * @param  municipalityId the municipality of the sender that registered the batch
 	 * @param  serialNumbers  the serial numbers to take
-	 * @return                the computers in the state that carry one of the serial numbers
+	 * @return                the computers in the states that carry one of the serial numbers
 	 */
-	List<EndOfLeaseComputerEntity> findByStatusAndBatchMunicipalityIdAndSerialNumberIn(EndOfLeaseStatus status, String municipalityId, Collection<String> serialNumbers);
+	List<EndOfLeaseComputerEntity> findByStatusInAndBatchMunicipalityIdAndSerialNumberIn(Collection<EndOfLeaseStatus> statuses, String municipalityId, Collection<String> serialNumbers);
 
 	/**
 	 * How many computers are in a state.
@@ -136,7 +136,7 @@ public interface EndOfLeaseComputerRepository extends JpaRepository<EndOfLeaseCo
 	 *
 	 * One row per batch and state rather than one query per batch. The caller names the batches, which is what bounds
 	 * this: the statistics read hands it one page of batch ids and the single batch read hands it one id, so the number
-	 * of rows that come back is four times the page and never grows with the table.
+	 * of rows that come back is five times the page and never grows with the table.
 	 *
 	 * Unordered, because nothing reads it in order. The rows are looked up by batch id against a page of batches that
 	 * carries the order the answer keeps, so a sort here would be one the database pays for and nobody observes.
@@ -159,7 +159,7 @@ public interface EndOfLeaseComputerRepository extends JpaRepository<EndOfLeaseCo
 	 *
 	 * Separate from the per batch counts because it has to cover the whole window and those cover one page of it. The
 	 * window still decides how many rows the database reads, and a batch a day of a thousand computers is a third of a
-	 * million rows a year, but the counting happens in the database and four rows come back. What the window saves here
+	 * million rows a year, but the counting happens in the database and five rows come back. What the window saves here
 	 * is a scan, not a heap.
 	 *
 	 * @param  municipalityId the municipality of the sender that registered the batches
@@ -179,7 +179,7 @@ public interface EndOfLeaseComputerRepository extends JpaRepository<EndOfLeaseCo
 	 * One page of the computers of a batch that are in the named states, in state order and then by serial number.
 	 *
 	 * State order is the order the states are declared in, PENDING first and EXCLUDED last, which is the order a reader
-	 * opening the first page wants: what is still coming, then what went through, then what needs a human. Ordering by
+	 * opening the first page wants: what is still coming, then what went through, then what did not. Ordering by
 	 * the column itself would sort the stored strings and answer alphabetically, which puts EXCLUDED first and is not
 	 * what either this method or the response schema promises. A state added to the enum and not to the case sorts
 	 * last.
@@ -202,8 +202,9 @@ public interface EndOfLeaseComputerRepository extends JpaRepository<EndOfLeaseCo
 		+ "when se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.PENDING then 1 "
 		+ "when se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.SENT then 2 "
 		+ "when se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.FAILED then 3 "
-		+ "when se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.EXCLUDED then 4 "
-		+ "else 5 end, computer.serialNumber",
+		+ "when se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.UNKNOWN_TO_SYSMAN then 4 "
+		+ "when se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.EXCLUDED then 5 "
+		+ "else 6 end, computer.serialNumber",
 		countQuery = "select count(computer) from EndOfLeaseComputerEntity computer "
 			+ "where computer.batch.id = :batchId "
 			+ "and computer.status in :statuses")

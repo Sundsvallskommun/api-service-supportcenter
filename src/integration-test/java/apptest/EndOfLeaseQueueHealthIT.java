@@ -70,8 +70,8 @@ class EndOfLeaseQueueHealthIT extends AbstractAppTest {
 		final var component = healthComponent();
 
 		assertThat(component.path("status").asString()).isEqualTo("RESTRICTED");
-		assertThat(component.path("details").path("Given up on").asLong()).isEqualTo(1L);
-		assertThat(component.path("details").path("Reason").asString()).contains("given up on");
+		assertThat(component.path("details").path("Failed").asLong()).isEqualTo(1L);
+		assertThat(component.path("details").path("Reason").asString()).contains("are FAILED");
 	}
 
 	private JsonNode healthComponent() {

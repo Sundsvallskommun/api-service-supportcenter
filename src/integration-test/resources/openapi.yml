@@ -24,10 +24,12 @@ paths:
       tags:
         - End of lease
       summary: Put computers that were given up on back in the queue
-      description: "A computer whose attempts are gone is left in a state the scheduled\
-        \ runs cannot take it out of. This is what puts it back, with its attempts\
-        \ reset. Answers with how many were taken, which is zero when there was nothing\
-        \ to take"
+      description: "A computer whose attempts are gone is left as FAILED or UNKNOWN_TO_SYSMAN,\
+        \ states the scheduled runs cannot take it out of. This is what puts it back,\
+        \ with its attempts reset. A body that names nobody takes every FAILED computer.\
+        \ A computer that is UNKNOWN_TO_SYSMAN is only taken when it is named, and\
+        \ is looked up in POB again before it is sent. Answers with how many were\
+        \ taken, which is zero when there was nothing to take"
       operationId: retryEndOfLeaseComputers
       parameters:
         - name: municipalityId
@@ -671,8 +673,8 @@ paths:
             type: array
             items:
               type: string
-              description: "States to list, one or more of PENDING, SENT, FAILED and\
-              \ EXCLUDED. Every state is listed when the parameter is left out"
+              description: "States to list, one or more of PENDING, SENT, FAILED, UNKNOWN_TO_SYSMAN\
+              \ and EXCLUDED. Every state is listed when the parameter is left out"
               examples:
                 - FAILED
         - name: page
@@ -874,8 +876,9 @@ components:
       properties:
         serialNumbers:
           type: array
-          description: "The computers to put back in the queue. Left out, every computer\
-            \ the municipality has been given up on is taken"
+          description: "The computers to put back in the queue. Left out, every FAILED\
+            \ computer of the municipality is taken. A computer that is UNKNOWN_TO_SYSMAN\
+            \ is only taken when it is named here"
           items:
             type: string
             description: Serial number of a computer to put back in the queue
@@ -1478,6 +1481,14 @@ components:
             \ to be looked at by a human"
           examples:
             - 8
+        unknownToSysMan:
+          type: integer
+          format: int64
+          description: "Number of computers SysMan still did not know when their attempts\
+            \ ran out, typically because they have already been removed from SysMan.\
+            \ Unlike failed, these are not reported on the health endpoint"
+          examples:
+            - 3
         excluded:
           type: integer
           format: int64
@@ -1605,8 +1616,8 @@ components:
             - AB12345
         status:
           type: string
-          description: "The state the computer is in: PENDING, SENT, FAILED or EXCLUDED.\
-            \ A string rather than an enumeration"
+          description: "The state the computer is in: PENDING, SENT, FAILED, UNKNOWN_TO_SYSMAN\
+            \ or EXCLUDED. A string rather than an enumeration"
           examples:
             - FAILED
         attempts:

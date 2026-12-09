@@ -21,8 +21,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.FAILED;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.PENDING;
+import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.UNKNOWN_TO_SYSMAN;
 
 /**
  * The retry policy of the end of lease feature, proven once. Both runs decide for themselves what counts as a failure
@@ -75,6 +77,38 @@ class EndOfLeaseFailureRecorderTest {
 		assertThat(computerCaptor.getValue().getStatus()).isEqualTo(FAILED);
 		assertThat(computerCaptor.getValue().getAttempts()).isEqualTo(MAXIMUM_ATTEMPTS);
 		verify(dept44HealthUtilityMock).setHealthIndicatorUnhealthy(eq(JOB_NAME), contains("Gave up on serial number J123ABC after 5 attempts"));
+	}
+
+	/**
+	 * A computer SysMan does not know costs an attempt like any other failure of its own, so a name that only had not
+	 * reached SysMan yet still gets its tries.
+	 */
+	@Test
+	void aComputerSysManDoesNotKnowSpendsAnAttempt() {
+		endOfLeaseFailureRecorder.recordUnknownToSysMan(computer(1), SUBJECT, "SysMan did not recognize the computer name");
+
+		verify(endOfLeaseComputerRepositoryMock).save(computerCaptor.capture());
+		assertThat(computerCaptor.getValue())
+			.extracting(EndOfLeaseComputerEntity::getAttempts, EndOfLeaseComputerEntity::getStatus, EndOfLeaseComputerEntity::getErrorMessage)
+			.containsExactly(2, PENDING, "SysMan did not recognize the computer name");
+		verifyNoMoreInteractions(endOfLeaseComputerRepositoryMock);
+		verifyNoInteractions(dept44HealthUtilityMock);
+	}
+
+	/**
+	 * Nobody can put a computer SysMan does not know right, so giving up on it is no job for a person and no news for
+	 * the health endpoint. The reason stays on the row for anyone who asks why it was not sent.
+	 */
+	@Test
+	void theLastAttemptOnAComputerSysManDoesNotKnowGivesUpQuietly() {
+		endOfLeaseFailureRecorder.recordUnknownToSysMan(computer(MAXIMUM_ATTEMPTS - 1), SUBJECT, "SysMan did not recognize the computer name");
+
+		verify(endOfLeaseComputerRepositoryMock).save(computerCaptor.capture());
+		assertThat(computerCaptor.getValue())
+			.extracting(EndOfLeaseComputerEntity::getAttempts, EndOfLeaseComputerEntity::getStatus, EndOfLeaseComputerEntity::getErrorMessage)
+			.containsExactly(MAXIMUM_ATTEMPTS, UNKNOWN_TO_SYSMAN, "SysMan did not recognize the computer name");
+		verifyNoMoreInteractions(endOfLeaseComputerRepositoryMock);
+		verifyNoInteractions(dept44HealthUtilityMock);
 	}
 
 	/**

@@ -13,6 +13,7 @@ import se.sundsvall.supportcenter.integration.db.model.EndOfLeaseComputerEntity;
 import static java.time.OffsetDateTime.now;
 import static java.time.ZoneId.systemDefault;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.FAILED;
+import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.UNKNOWN_TO_SYSMAN;
 import static se.sundsvall.supportcenter.service.mapper.EndOfLeaseMapper.toErrorMessage;
 
 /**
@@ -59,22 +60,48 @@ class EndOfLeaseFailureRecorder {
 	 * @param errorMessage what went wrong
 	 */
 	void recordFailedAttempt(final EndOfLeaseComputerEntity computer, final String jobName, final String subject, final String errorMessage) {
-		final var attempts = computer.getAttempts() + 1;
-
-		computer.setAttempts(attempts);
-		computer.setErrorMessage(toErrorMessage(errorMessage));
-
-		if (attempts >= maximumAttempts) {
+		if (spendAttempt(computer, errorMessage)) {
 			computer.setStatus(FAILED);
 
 			// Giving up on a computer is the definition of FAILED: nobody but a person can take it further. The run
 			// itself swallows this, so without saying so here the only place it shows is the log.
-			final var gaveUp = "Gave up on %s after %d attempts".formatted(subject, attempts);
+			final var gaveUp = "Gave up on %s after %d attempts".formatted(subject, computer.getAttempts());
 			LOG.warn("{}: {}", gaveUp, errorMessage);
 			dept44HealthUtility.setHealthIndicatorUnhealthy(jobName, gaveUp);
 		}
 
 		endOfLeaseComputerRepository.save(computer);
+	}
+
+	/**
+	 * Spends one of the attempts of a computer SysMan answered without, and gives up on it once they are gone.
+	 *
+	 * The attempts are spent as for any other failure of the computer's own, so a name that had only not reached SysMan
+	 * yet still gets its tries. Giving up is where it differs: a computer SysMan still does not know on its last attempt
+	 * has usually been removed from it, and nobody can take that further, so it is neither FAILED nor reported. Whatever
+	 * the attempts before it fell on, the last one decides.
+	 *
+	 * @param computer     the computer SysMan did not recognize
+	 * @param subject      what to call the computer in what a person reads, such as "computer name AB12345"
+	 * @param errorMessage what SysMan answered
+	 */
+	void recordUnknownToSysMan(final EndOfLeaseComputerEntity computer, final String subject, final String errorMessage) {
+		if (spendAttempt(computer, errorMessage)) {
+			computer.setStatus(UNKNOWN_TO_SYSMAN);
+			LOG.info("Gave up on {} after {} attempts, since SysMan does not know it: {}", subject, computer.getAttempts(), errorMessage);
+		}
+
+		endOfLeaseComputerRepository.save(computer);
+	}
+
+	/**
+	 * @return whether that was the last attempt the computer had
+	 */
+	private boolean spendAttempt(final EndOfLeaseComputerEntity computer, final String errorMessage) {
+		computer.setAttempts(computer.getAttempts() + 1);
+		computer.setErrorMessage(toErrorMessage(errorMessage));
+
+		return computer.getAttempts() >= maximumAttempts;
 	}
 
 	/**

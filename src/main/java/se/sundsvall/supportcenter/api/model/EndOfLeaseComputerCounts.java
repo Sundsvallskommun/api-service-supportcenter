@@ -18,6 +18,9 @@ public class EndOfLeaseComputerCounts {
 	@Schema(examples = "8", description = "Number of computers whose attempts are used up, which need to be looked at by a human")
 	private long failed;
 
+	@Schema(examples = "3", description = "Number of computers SysMan still did not know when their attempts ran out, typically because they have already been removed from SysMan. Unlike failed, these are not reported on the health endpoint")
+	private long unknownToSysMan;
+
 	@Schema(examples = "40", description = "Number of computers that are never sent a message, recognized by the letters their asset tag starts with")
 	private long excluded;
 
@@ -77,6 +80,19 @@ public class EndOfLeaseComputerCounts {
 		return this;
 	}
 
+	public long getUnknownToSysMan() {
+		return unknownToSysMan;
+	}
+
+	public void setUnknownToSysMan(long unknownToSysMan) {
+		this.unknownToSysMan = unknownToSysMan;
+	}
+
+	public EndOfLeaseComputerCounts withUnknownToSysMan(long unknownToSysMan) {
+		this.unknownToSysMan = unknownToSysMan;
+		return this;
+	}
+
 	public long getExcluded() {
 		return excluded;
 	}
@@ -94,12 +110,12 @@ public class EndOfLeaseComputerCounts {
 	public boolean equals(Object o) {
 		if (!(o instanceof final EndOfLeaseComputerCounts that))
 			return false;
-		return total == that.total && pending == that.pending && sent == that.sent && failed == that.failed && excluded == that.excluded;
+		return total == that.total && pending == that.pending && sent == that.sent && failed == that.failed && unknownToSysMan == that.unknownToSysMan && excluded == that.excluded;
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(total, pending, sent, failed, excluded);
+		return Objects.hash(total, pending, sent, failed, unknownToSysMan, excluded);
 	}
 
 	@Override
@@ -109,6 +125,7 @@ public class EndOfLeaseComputerCounts {
 			", pending=" + pending +
 			", sent=" + sent +
 			", failed=" + failed +
+			", unknownToSysMan=" + unknownToSysMan +
 			", excluded=" + excluded +
 			'}';
 	}

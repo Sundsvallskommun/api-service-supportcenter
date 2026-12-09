@@ -352,7 +352,7 @@ class EndOfLeaseBatchResourceFailuresTest {
 				.and(
 					json -> json.node("title").isEqualTo("Constraint Violation"),
 					json -> json.node("status").isEqualTo(BAD_REQUEST.value()),
-					json -> json.node("violations[0].message").isEqualTo("must be one of: [PENDING, SENT, FAILED, EXCLUDED]")));
+					json -> json.node("violations[0].message").isEqualTo("must be one of: [PENDING, SENT, FAILED, UNKNOWN_TO_SYSMAN, EXCLUDED]")));
 
 		verifyNoInteractions(endOfLeaseServiceMock);
 	}

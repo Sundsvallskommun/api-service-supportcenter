@@ -17,9 +17,9 @@ import se.sundsvall.dept44.models.api.paging.AbstractParameterPagingBase;
 @Schema(description = "EndOfLeaseComputerParameters model")
 public class EndOfLeaseComputerParameters extends AbstractParameterPagingBase {
 
-	@ArraySchema(schema = @Schema(description = "States to list, one or more of PENDING, SENT, FAILED and EXCLUDED. Every state is listed when the parameter is left out", examples = "FAILED", type = "string"))
+	@ArraySchema(schema = @Schema(description = "States to list, one or more of PENDING, SENT, FAILED, UNKNOWN_TO_SYSMAN and EXCLUDED. Every state is listed when the parameter is left out", examples = "FAILED", type = "string"))
 	private List<@OneOf({
-		"PENDING", "SENT", "FAILED", "EXCLUDED"
+		"PENDING", "SENT", "FAILED", "UNKNOWN_TO_SYSMAN", "EXCLUDED"
 	}) String> status;
 
 	public static EndOfLeaseComputerParameters create() {

@@ -30,12 +30,14 @@ class EndOfLeaseComputerCountsTest {
 			.withPending(12)
 			.withSent(1180)
 			.withFailed(8)
+			.withUnknownToSysMan(3)
 			.withExcluded(40);
 
 		assertThat(endOfLeaseComputerCounts.getTotal()).isEqualTo(1240);
 		assertThat(endOfLeaseComputerCounts.getPending()).isEqualTo(12);
 		assertThat(endOfLeaseComputerCounts.getSent()).isEqualTo(1180);
 		assertThat(endOfLeaseComputerCounts.getFailed()).isEqualTo(8);
+		assertThat(endOfLeaseComputerCounts.getUnknownToSysMan()).isEqualTo(3);
 		assertThat(endOfLeaseComputerCounts.getExcluded()).isEqualTo(40);
 	}
 
@@ -50,6 +52,7 @@ class EndOfLeaseComputerCountsTest {
 		assertThat(EndOfLeaseComputerCounts.create().getPending()).isZero();
 		assertThat(EndOfLeaseComputerCounts.create().getSent()).isZero();
 		assertThat(EndOfLeaseComputerCounts.create().getFailed()).isZero();
+		assertThat(EndOfLeaseComputerCounts.create().getUnknownToSysMan()).isZero();
 		assertThat(EndOfLeaseComputerCounts.create().getExcluded()).isZero();
 	}
 }

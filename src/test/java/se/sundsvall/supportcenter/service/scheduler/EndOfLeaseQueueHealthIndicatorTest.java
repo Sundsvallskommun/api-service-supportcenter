@@ -95,8 +95,8 @@ class EndOfLeaseQueueHealthIndicatorTest {
 		final var health = endOfLeaseQueueHealthIndicator.health();
 
 		assertThat(health.getStatus().getCode()).isEqualTo("RESTRICTED");
-		assertThat(health.getDetails().get("Reason").toString()).contains("2 computer(s) have been given up on");
-		assertThat(health.getDetails()).containsEntry("Given up on", 2L);
+		assertThat(health.getDetails().get("Reason").toString()).contains("2 computer(s) are FAILED");
+		assertThat(health.getDetails()).containsEntry("Failed", 2L);
 	}
 
 	/**
@@ -114,8 +114,8 @@ class EndOfLeaseQueueHealthIndicatorTest {
 		assertThat(health.getStatus().getCode()).isEqualTo("RESTRICTED");
 		assertThat(health.getDetails().get("Reason").toString())
 			.contains("has been waiting")
-			.contains("3 computer(s) have been given up on");
-		assertThat(health.getDetails()).containsEntry("Given up on", 3L);
+			.contains("3 computer(s) are FAILED");
+		assertThat(health.getDetails()).containsEntry("Failed", 3L);
 	}
 
 	@Test
@@ -126,7 +126,7 @@ class EndOfLeaseQueueHealthIndicatorTest {
 		final var health = endOfLeaseQueueHealthIndicator.health();
 
 		assertThat(health.getStatus().getCode()).isEqualTo("UP");
-		assertThat(health.getDetails()).containsEntry("Given up on", 0L);
+		assertThat(health.getDetails()).containsEntry("Failed", 0L);
 	}
 
 	/**

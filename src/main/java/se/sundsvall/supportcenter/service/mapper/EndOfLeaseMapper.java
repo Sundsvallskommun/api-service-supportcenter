@@ -35,6 +35,7 @@ import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.E
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.FAILED;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.PENDING;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.SENT;
+import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.UNKNOWN_TO_SYSMAN;
 import static se.sundsvall.supportcenter.service.mapper.constant.ConfigurationMapperConstants.KEY_MUNICIPALITY;
 import static se.sundsvall.supportcenter.service.mapper.constant.ConfigurationMapperConstants.KEY_SERIAL_NUMBER;
 import static se.sundsvall.supportcenter.service.mapper.constant.EndOfLeaseMapperConstants.EXCLUDED_ASSET_TAG_PREFIXES;
@@ -243,9 +244,9 @@ public final class EndOfLeaseMapper {
 	}
 
 	/**
-	 * Folds the rows of a grouped count into the five numbers the API answers with.
+	 * Folds the rows of a grouped count into the six numbers the API answers with.
 	 *
-	 * The total is every row added up rather than the four states added together, so that a state added to the enum and
+	 * The total is every row added up rather than the five states added together, so that a state added to the enum and
 	 * forgotten here is missing from its own field but still counted in the total, instead of making the total disagree
 	 * with the rows it came from.
 	 */
@@ -258,6 +259,7 @@ public final class EndOfLeaseMapper {
 			.withPending(byStatus.getOrDefault(PENDING, 0L))
 			.withSent(byStatus.getOrDefault(SENT, 0L))
 			.withFailed(byStatus.getOrDefault(FAILED, 0L))
+			.withUnknownToSysMan(byStatus.getOrDefault(UNKNOWN_TO_SYSMAN, 0L))
 			.withExcluded(byStatus.getOrDefault(EXCLUDED, 0L));
 	}
 
