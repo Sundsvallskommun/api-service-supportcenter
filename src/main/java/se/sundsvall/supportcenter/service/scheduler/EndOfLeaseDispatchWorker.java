@@ -161,7 +161,8 @@ public class EndOfLeaseDispatchWorker {
 
 	/**
 	 * Writes down who was reached. A name that came back is SENT; one that did not is a computer the installation does
-	 * not know about, and that costs an attempt like any other failure of the computer's own.
+	 * not know about, and that costs an attempt like any other failure of the computer's own. Still unknown when the
+	 * attempts run out, it is given up on as UNKNOWN_TO_SYSMAN rather than FAILED.
 	 *
 	 * The protocol reason this is done name by name rather than for the group as a whole is on the class.
 	 */
@@ -176,7 +177,7 @@ public class EndOfLeaseDispatchWorker {
 				computer.setRetryAfter(null);
 				endOfLeaseComputerRepository.save(computer);
 			} else {
-				endOfLeaseFailureRecorder.recordFailedAttempt(computer, jobName, subject(computer), NOT_RECOGNIZED);
+				endOfLeaseFailureRecorder.recordUnknownToSysMan(computer, subject(computer), NOT_RECOGNIZED);
 			}
 		});
 	}

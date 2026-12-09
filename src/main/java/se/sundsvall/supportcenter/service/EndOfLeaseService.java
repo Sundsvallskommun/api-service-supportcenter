@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -38,6 +39,7 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static se.sundsvall.dept44.util.LogUtils.sanitizeForLogging;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.FAILED;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.PENDING;
+import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.UNKNOWN_TO_SYSMAN;
 import static se.sundsvall.supportcenter.service.mapper.EndOfLeaseMapper.toEndOfLeaseBatchEntity;
 import static se.sundsvall.supportcenter.service.mapper.EndOfLeaseMapper.toEndOfLeaseBatchStatusResponse;
 import static se.sundsvall.supportcenter.service.mapper.EndOfLeaseMapper.toEndOfLeaseStatisticsResponse;
@@ -57,6 +59,11 @@ public class EndOfLeaseService {
 	 */
 	private static final Period DEFAULT_WINDOW = Period.ofMonths(1);
 
+	/**
+	 * The states a computer is left in once its attempts are gone, which neither run takes it out of again.
+	 */
+	private static final Set<EndOfLeaseStatus> GIVEN_UP_ON = EnumSet.of(FAILED, UNKNOWN_TO_SYSMAN);
+
 	private final EndOfLeaseBatchRepository endOfLeaseBatchRepository;
 	private final EndOfLeaseComputerRepository endOfLeaseComputerRepository;
 
@@ -74,6 +81,10 @@ public class EndOfLeaseService {
 	 * FAILED is where a computer ends up once its attempts are gone, and nothing in the two runs can take it further.
 	 * Without this the only way back is an UPDATE written by hand, and the queue health indicator counts every such row
 	 * for as long as it is there, so one computer POB has never heard of leaves the service RESTRICTED for good.
+	 *
+	 * UNKNOWN_TO_SYSMAN is taken as well. It is where a computer SysMan never recognized ends up, and it is not counted
+	 * by the health indicator, but the day the computer is back in SysMan, or the name turns out to have been our
+	 * mistake, this is the way back for it too.
 	 *
 	 * The attempts are reset along with the state, or a computer would be given up on again by the first run that
 	 * reached it. The POB municipality is deliberately left as it is: a computer that never got past the lookup has
@@ -103,9 +114,9 @@ public class EndOfLeaseService {
 
 	private List<EndOfLeaseComputerEntity> findComputersGivenUpOn(final String municipalityId, final List<String> serialNumbers) {
 		if (isNull(serialNumbers) || serialNumbers.isEmpty()) {
-			return endOfLeaseComputerRepository.findByStatusAndBatchMunicipalityId(FAILED, municipalityId);
+			return endOfLeaseComputerRepository.findByStatusInAndBatchMunicipalityId(GIVEN_UP_ON, municipalityId);
 		}
-		return endOfLeaseComputerRepository.findByStatusAndBatchMunicipalityIdAndSerialNumberIn(FAILED, municipalityId, serialNumbers);
+		return endOfLeaseComputerRepository.findByStatusInAndBatchMunicipalityIdAndSerialNumberIn(GIVEN_UP_ON, municipalityId, serialNumbers);
 	}
 
 	/**
@@ -192,7 +203,7 @@ public class EndOfLeaseService {
 	 * names only the last day is counted a month back from it.
 	 *
 	 * A wide window costs a count the database takes over more rows. It does not cost a larger answer: the batches come
-	 * back one page at a time and the window counts are four numbers however many batches they were taken over.
+	 * back one page at a time and the window counts are five numbers however many batches they were taken over.
 	 *
 	 * The days are read in the zone the rows were written in, which is the one the two runs stamp their timestamps in.
 	 *

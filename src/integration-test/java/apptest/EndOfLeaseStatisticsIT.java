@@ -25,6 +25,7 @@ import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.E
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.FAILED;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.PENDING;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.SENT;
+import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.UNKNOWN_TO_SYSMAN;
 
 /**
  * What the statistics answer is the state of the rows, which is why both endpoints are asserted against rows that were
@@ -53,6 +54,7 @@ class EndOfLeaseStatisticsIT extends AbstractAppTest {
 		givenAComputer(older, "J111AAA", SENT.name(), 1, null);
 		givenAComputer(older, "J222BBB", SENT.name(), 2, null);
 		givenAComputer(older, "J333CCC", FAILED.name(), 5, "POB is unwell");
+		givenAComputer(older, "J666FFF", UNKNOWN_TO_SYSMAN.name(), 5, "SysMan did not recognize the computer name and answered without it");
 		givenAComputer(newer, "J444DDD", PENDING.name(), 0, null);
 		givenAComputer(newer, "J555EEE", EXCLUDED.name(), 0, null);
 
@@ -64,18 +66,19 @@ class EndOfLeaseStatisticsIT extends AbstractAppTest {
 			.andReturnBody(EndOfLeaseStatisticsResponse.class);
 
 		assertThat(statistics.getMetadata().getTotalRecords()).isEqualTo(2);
-		assertThat(statistics.getCounts().getTotal()).isEqualTo(5);
+		assertThat(statistics.getCounts().getTotal()).isEqualTo(6);
 		assertThat(statistics.getCounts().getPending()).isEqualTo(1);
 		assertThat(statistics.getCounts().getSent()).isEqualTo(2);
 		assertThat(statistics.getCounts().getFailed()).isEqualTo(1);
+		assertThat(statistics.getCounts().getUnknownToSysMan()).isEqualTo(1);
 		assertThat(statistics.getCounts().getExcluded()).isEqualTo(1);
 
 		assertThat(statistics.getBatches())
 			.as("the newest batch is answered first")
-			.extracting("id", "counts.total", "counts.pending", "counts.sent", "counts.failed", "counts.excluded")
+			.extracting("id", "counts.total", "counts.pending", "counts.sent", "counts.failed", "counts.unknownToSysMan", "counts.excluded")
 			.containsExactly(
-				tuple(newer, 2L, 1L, 0L, 0L, 1L),
-				tuple(older, 3L, 0L, 2L, 1L, 0L));
+				tuple(newer, 2L, 1L, 0L, 0L, 0L, 1L),
+				tuple(older, 4L, 0L, 2L, 1L, 1L, 0L));
 	}
 
 	/**

@@ -28,6 +28,7 @@ import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.E
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.FAILED;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.PENDING;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.SENT;
+import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.UNKNOWN_TO_SYSMAN;
 
 /**
  * The reads the statistics and the single batch are built from, against a database rather than a mock.
@@ -169,6 +170,7 @@ class EndOfLeaseStatisticsQueryTest {
 		aComputer(batch, "K333CCC", FAILED);
 		aComputer(batch, "K444DDD", EXCLUDED);
 		aComputer(batch, "K555EEE", PENDING);
+		aComputer(batch, "K666FFF", UNKNOWN_TO_SYSMAN);
 
 		final var computers = endOfLeaseComputerRepository.findByBatchId(batch.getId(), EnumSet.allOf(EndOfLeaseStatus.class), FIRST_PAGE);
 
@@ -179,6 +181,7 @@ class EndOfLeaseStatisticsQueryTest {
 				tuple("K111AAA", SENT),
 				tuple("K222BBB", SENT),
 				tuple("K333CCC", FAILED),
+				tuple("K666FFF", UNKNOWN_TO_SYSMAN),
 				tuple("K444DDD", EXCLUDED));
 	}
 

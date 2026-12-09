@@ -30,6 +30,7 @@ import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.E
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.FAILED;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.PENDING;
 import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.SENT;
+import static se.sundsvall.supportcenter.integration.db.model.EndOfLeaseStatus.UNKNOWN_TO_SYSMAN;
 import static se.sundsvall.supportcenter.service.mapper.EndOfLeaseMapper.toAssetMunicipalityIds;
 import static se.sundsvall.supportcenter.service.mapper.EndOfLeaseMapper.toEndOfLeaseBatchEntity;
 import static se.sundsvall.supportcenter.service.mapper.EndOfLeaseMapper.toEndOfLeaseBatchStatusResponse;
@@ -319,22 +320,25 @@ class EndOfLeaseMapperTest {
 			new EndOfLeaseBatchStatusCount("newer", "ADV-2", newerCreated, PENDING, 4),
 			new EndOfLeaseBatchStatusCount("newer", "ADV-2", newerCreated, EXCLUDED, 1),
 			new EndOfLeaseBatchStatusCount("older", "ADV-1", olderCreated, SENT, 20),
-			new EndOfLeaseBatchStatusCount("older", "ADV-1", olderCreated, FAILED, 2));
+			new EndOfLeaseBatchStatusCount("older", "ADV-1", olderCreated, FAILED, 2),
+			new EndOfLeaseBatchStatusCount("older", "ADV-1", olderCreated, UNKNOWN_TO_SYSMAN, 3));
 
 		final var countsOfTheWindow = List.of(
 			new EndOfLeaseStatusCount(PENDING, 4),
 			new EndOfLeaseStatusCount(SENT, 20),
 			new EndOfLeaseStatusCount(FAILED, 2),
+			new EndOfLeaseStatusCount(UNKNOWN_TO_SYSMAN, 3),
 			new EndOfLeaseStatusCount(EXCLUDED, 1));
 
 		final var statistics = toEndOfLeaseStatisticsResponse(batches, countsOfThePage, countsOfTheWindow, LocalDate.of(2026, 8, 18), LocalDate.of(2026, 9, 18));
 
 		assertThat(statistics.getFrom()).isEqualTo(LocalDate.of(2026, 8, 18));
 		assertThat(statistics.getTo()).isEqualTo(LocalDate.of(2026, 9, 18));
-		assertThat(statistics.getCounts().getTotal()).isEqualTo(27);
+		assertThat(statistics.getCounts().getTotal()).isEqualTo(30);
 		assertThat(statistics.getCounts().getPending()).isEqualTo(4);
 		assertThat(statistics.getCounts().getSent()).isEqualTo(20);
 		assertThat(statistics.getCounts().getFailed()).isEqualTo(2);
+		assertThat(statistics.getCounts().getUnknownToSysMan()).isEqualTo(3);
 		assertThat(statistics.getCounts().getExcluded()).isEqualTo(1);
 
 		assertThat(statistics.getBatches())
@@ -345,10 +349,10 @@ class EndOfLeaseMapperTest {
 
 		assertThat(statistics.getBatches())
 			.extracting(EndOfLeaseBatchStatistics::getCounts)
-			.extracting("total", "pending", "sent", "failed", "excluded")
+			.extracting("total", "pending", "sent", "failed", "unknownToSysMan", "excluded")
 			.containsExactly(
-				tuple(5L, 4L, 0L, 0L, 1L),
-				tuple(22L, 0L, 20L, 2L, 0L));
+				tuple(5L, 4L, 0L, 0L, 0L, 1L),
+				tuple(25L, 0L, 20L, 2L, 3L, 0L));
 
 		assertThat(statistics.getMetadata().getTotalRecords()).isEqualTo(2);
 	}

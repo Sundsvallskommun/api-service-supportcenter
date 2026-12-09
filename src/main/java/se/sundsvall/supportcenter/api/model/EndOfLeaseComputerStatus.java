@@ -14,7 +14,7 @@ public class EndOfLeaseComputerStatus {
 	private String assetTag;
 
 	@Schema(examples = "FAILED",
-		description = "The state the computer is in: PENDING, SENT, FAILED or EXCLUDED. A string rather than an enumeration")
+		description = "The state the computer is in: PENDING, SENT, FAILED, UNKNOWN_TO_SYSMAN or EXCLUDED. A string rather than an enumeration")
 	private String status;
 
 	@Schema(examples = "5", description = "How many attempts the computer has cost. An attempt is only spent on something that is the computer's own fault, so a dependency that could not be reached does not show here")
