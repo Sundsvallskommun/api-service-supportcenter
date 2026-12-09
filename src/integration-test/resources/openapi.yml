@@ -26,8 +26,10 @@ paths:
       summary: Put computers that were given up on back in the queue
       description: "A computer whose attempts are gone is left as FAILED or UNKNOWN_TO_SYSMAN,\
         \ states the scheduled runs cannot take it out of. This is what puts it back,\
-        \ with its attempts reset. Answers with how many were taken, which is zero\
-        \ when there was nothing to take"
+        \ with its attempts reset. A body that names nobody takes every FAILED computer.\
+        \ A computer that is UNKNOWN_TO_SYSMAN is only taken when it is named, and\
+        \ is looked up in POB again before it is sent. Answers with how many were\
+        \ taken, which is zero when there was nothing to take"
       operationId: retryEndOfLeaseComputers
       parameters:
         - name: municipalityId
@@ -874,8 +876,9 @@ components:
       properties:
         serialNumbers:
           type: array
-          description: "The computers to put back in the queue. Left out, every computer\
-            \ the municipality has been given up on is taken"
+          description: "The computers to put back in the queue. Left out, every FAILED\
+            \ computer of the municipality is taken. A computer that is UNKNOWN_TO_SYSMAN\
+            \ is only taken when it is named here"
           items:
             type: string
             description: Serial number of a computer to put back in the queue

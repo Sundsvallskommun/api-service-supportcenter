@@ -60,7 +60,8 @@ public class EndOfLeaseService {
 	private static final Period DEFAULT_WINDOW = Period.ofMonths(1);
 
 	/**
-	 * The states a computer is left in once its attempts are gone, which neither run takes it out of again.
+	 * The states a computer is left in once its attempts are gone, which neither run takes it out of again. Only read
+	 * for computers a caller names, see {@link #retryComputersGivenUpOn}.
 	 */
 	private static final Set<EndOfLeaseStatus> GIVEN_UP_ON = EnumSet.of(FAILED, UNKNOWN_TO_SYSMAN);
 
@@ -82,22 +83,28 @@ public class EndOfLeaseService {
 	 * Without this the only way back is an UPDATE written by hand, and the queue health indicator counts every such row
 	 * for as long as it is there, so one computer POB has never heard of leaves the service RESTRICTED for good.
 	 *
-	 * UNKNOWN_TO_SYSMAN is taken as well. It is where a computer SysMan never recognized ends up, and it is not counted
-	 * by the health indicator, but the day the computer is back in SysMan, or the name turns out to have been our
-	 * mistake, this is the way back for it too.
+	 * UNKNOWN_TO_SYSMAN is taken too, but only when the computer is named. It is where a computer SysMan never
+	 * recognized ends up, which is usually one already removed from SysMan, and such rows pile up by design. Taken by a
+	 * call that names nobody, they would go back to the front of the queue with their old created time, hold the queue
+	 * indicator RESTRICTED until they had failed the same way again, and keep newer batches waiting behind them.
 	 *
 	 * The attempts are reset along with the state, or a computer would be given up on again by the first run that
-	 * reached it. The POB municipality is deliberately left as it is: a computer that never got past the lookup has
-	 * none and goes back to the lookup run, and one that did keeps it and goes straight to the dispatch run.
+	 * reached it. The POB municipality is deliberately left as it is on a FAILED computer: one that never got past the
+	 * lookup has none and goes back to the lookup run, and one that did keeps it and goes straight to the dispatch run.
+	 * A computer that was UNKNOWN_TO_SYSMAN loses it and goes back to the lookup run, since SysMan answers the same way
+	 * when the computer was sent to the wrong installation because POB named the wrong municipality.
 	 *
 	 * @param  municipalityId                  the municipality of the sender that registered the batch
-	 * @param  retryEndOfLeaseComputersRequest the computers to take, or nothing to take all of them
+	 * @param  retryEndOfLeaseComputersRequest the computers to take, or nothing to take every FAILED one
 	 * @return                                 the number of computers that were put back in the queue
 	 */
 	public int retryComputersGivenUpOn(final String municipalityId, final RetryEndOfLeaseComputersRequest retryEndOfLeaseComputersRequest) {
 		final var computers = findComputersGivenUpOn(municipalityId, retryEndOfLeaseComputersRequest.getSerialNumbers());
 
 		computers.forEach(computer -> {
+			if (computer.getStatus() == UNKNOWN_TO_SYSMAN) {
+				computer.setAssetMunicipalityId(null);
+			}
 			computer.setStatus(PENDING);
 			computer.setAttempts(0);
 			computer.setErrorMessage(null);
@@ -114,7 +121,7 @@ public class EndOfLeaseService {
 
 	private List<EndOfLeaseComputerEntity> findComputersGivenUpOn(final String municipalityId, final List<String> serialNumbers) {
 		if (isNull(serialNumbers) || serialNumbers.isEmpty()) {
-			return endOfLeaseComputerRepository.findByStatusInAndBatchMunicipalityId(GIVEN_UP_ON, municipalityId);
+			return endOfLeaseComputerRepository.findByStatusAndBatchMunicipalityId(FAILED, municipalityId);
 		}
 		return endOfLeaseComputerRepository.findByStatusInAndBatchMunicipalityIdAndSerialNumberIn(GIVEN_UP_ON, municipalityId, serialNumbers);
 	}

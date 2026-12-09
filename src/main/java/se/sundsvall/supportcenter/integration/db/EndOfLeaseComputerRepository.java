@@ -98,19 +98,19 @@ public interface EndOfLeaseComputerRepository extends JpaRepository<EndOfLeaseCo
 	Optional<EndOfLeaseComputerEntity> findFirstByStatusOrderByCreated(EndOfLeaseStatus status);
 
 	/**
-	 * The computers of a municipality that are in any of the states, whether or not they have been looked up yet.
+	 * The computers of a municipality that are in a state, whether or not they have been looked up yet.
 	 *
 	 * Scoped by the municipality of the batch rather than by the one read from POB, since a computer that never got as
 	 * far as a lookup has no POB municipality at all, and those are exactly the ones somebody asks to retry.
 	 *
-	 * @param  statuses       the states to look in
+	 * @param  status         the state to look in
 	 * @param  municipalityId the municipality of the sender that registered the batch
-	 * @return                the computers in the states
+	 * @return                the computers in the state
 	 */
-	List<EndOfLeaseComputerEntity> findByStatusInAndBatchMunicipalityId(Collection<EndOfLeaseStatus> statuses, String municipalityId);
+	List<EndOfLeaseComputerEntity> findByStatusAndBatchMunicipalityId(EndOfLeaseStatus status, String municipalityId);
 
 	/**
-	 * The same, narrowed to the computers a caller named.
+	 * The computers of a municipality that are in any of the states, narrowed to the ones a caller named.
 	 *
 	 * @param  statuses       the states to look in
 	 * @param  municipalityId the municipality of the sender that registered the batch

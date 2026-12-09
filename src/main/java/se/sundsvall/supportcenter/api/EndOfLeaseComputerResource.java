@@ -43,7 +43,7 @@ class EndOfLeaseComputerResource {
 
 	@PostMapping(path = "/retry", consumes = APPLICATION_JSON_VALUE)
 	@Operation(summary = "Put computers that were given up on back in the queue",
-		description = "A computer whose attempts are gone is left as FAILED or UNKNOWN_TO_SYSMAN, states the scheduled runs cannot take it out of. This is what puts it back, with its attempts reset. Answers with how many were taken, which is zero when there was nothing to take",
+		description = "A computer whose attempts are gone is left as FAILED or UNKNOWN_TO_SYSMAN, states the scheduled runs cannot take it out of. This is what puts it back, with its attempts reset. A body that names nobody takes every FAILED computer. A computer that is UNKNOWN_TO_SYSMAN is only taken when it is named, and is looked up in POB again before it is sent. Answers with how many were taken, which is zero when there was nothing to take",
 		responses = {
 			@ApiResponse(responseCode = "200", description = "Successful operation", useReturnTypeSchema = true)
 		})

@@ -49,7 +49,7 @@ class EndOfLeaseComputerResourceTest {
 	}
 
 	/**
-	 * A body without serial numbers means every computer the municipality has been given up on, which is the shape an
+	 * A body without serial numbers means every FAILED computer of the municipality, which is the shape an
 	 * operator reaches for when the health endpoint says the queue needs a person.
 	 */
 	@Test

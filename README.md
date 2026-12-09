@@ -98,23 +98,28 @@ reports itself unhealthy on `/actuator/health`, so turning the crons on without 
 than sending the wrong thing. `SENT` is terminal, so a computer that got the wrong message cannot be taken back.
 
 Both runs report on `/actuator/health`. The `endOfLeaseQueue` component answers RESTRICTED when the queue stops moving,
-or when a computer has run out of attempts and needs a person to look at it.
+or when a computer is `FAILED` and needs a person to look at it.
 
-A computer that has run out of attempts is left alone by both runs, and stays counted on the health endpoint until
-somebody deals with it. This is how you put it back in the queue, with its attempts reset:
+A computer that has run out of attempts is left alone by both runs. It normally ends as `FAILED` and stays counted on
+the health endpoint until somebody deals with it. If SysMan still did not recognize its name on the last attempt, it
+ends as `UNKNOWN_TO_SYSMAN` instead. That is usually a computer already removed from SysMan, so it is not counted on
+the health endpoint and only shows in the `unknownToSysMan` count of the statistics. This is how you put a computer
+back in the queue, with its attempts reset:
 
 ```bash
-# every computer the municipality has been given up on
+# every FAILED computer of the municipality
 curl -X POST http://localhost:8080/api/2281/endOfLeaseComputers/retry \
   -H 'Content-Type: application/json' -d '{}'
 
-# or just the ones you name
+# or just the ones you name, which also takes a computer that is UNKNOWN_TO_SYSMAN
 curl -X POST http://localhost:8080/api/2281/endOfLeaseComputers/retry \
   -H 'Content-Type: application/json' -d '{"serialNumbers": ["J123ABC"]}'
 ```
 
-The municipality in the path is the one that registered the batch, not the one the lookup read from POB. A computer
-that never got as far as a lookup goes back to the lookup run, and one that did goes straight to the dispatch run.
+The municipality in the path is the one that registered the batch, not the one the lookup read from POB. A `FAILED`
+computer that never got as far as a lookup goes back to the lookup run, and one that did goes straight to the dispatch
+run. A computer that was `UNKNOWN_TO_SYSMAN` always goes back to the lookup run, so that a wrong municipality in POB can
+be corrected before it is sent to SysMan again.
 
 ## Configuration
 

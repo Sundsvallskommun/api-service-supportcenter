@@ -191,12 +191,12 @@ class EndOfLeaseServiceTest {
 	void retryComputersGivenUpOnResetsTheAttemptsAndTheReason() {
 		final var computer = computer("J123ABC", 5, "POB answered the serial number with no configuration item");
 
-		when(endOfLeaseComputerRepositoryMock.findByStatusInAndBatchMunicipalityId(GIVEN_UP_ON, MUNICIPALITY_ID)).thenReturn(List.of(computer));
+		when(endOfLeaseComputerRepositoryMock.findByStatusAndBatchMunicipalityId(FAILED, MUNICIPALITY_ID)).thenReturn(List.of(computer));
 
 		final var reset = endOfLeaseService.retryComputersGivenUpOn(MUNICIPALITY_ID, RetryEndOfLeaseComputersRequest.create());
 
 		assertThat(reset).isOne();
-		verify(endOfLeaseComputerRepositoryMock).findByStatusInAndBatchMunicipalityId(GIVEN_UP_ON, MUNICIPALITY_ID);
+		verify(endOfLeaseComputerRepositoryMock).findByStatusAndBatchMunicipalityId(FAILED, MUNICIPALITY_ID);
 		verify(endOfLeaseComputerRepositoryMock).saveAll(List.of(computer));
 		verifyNoMoreInteractions(endOfLeaseComputerRepositoryMock, endOfLeaseBatchRepositoryMock);
 
@@ -214,7 +214,7 @@ class EndOfLeaseServiceTest {
 		final var neverLookedUp = computer("J123ABC", 5, "unknown to POB");
 		final var lookedUp = computer("K456DEF", 5, "SysMan did not recognize the computer name").withAssetMunicipalityId("2281");
 
-		when(endOfLeaseComputerRepositoryMock.findByStatusInAndBatchMunicipalityId(GIVEN_UP_ON, MUNICIPALITY_ID)).thenReturn(List.of(neverLookedUp, lookedUp));
+		when(endOfLeaseComputerRepositoryMock.findByStatusAndBatchMunicipalityId(FAILED, MUNICIPALITY_ID)).thenReturn(List.of(neverLookedUp, lookedUp));
 
 		endOfLeaseService.retryComputersGivenUpOn(MUNICIPALITY_ID, RetryEndOfLeaseComputersRequest.create());
 
@@ -239,16 +239,39 @@ class EndOfLeaseServiceTest {
 	}
 
 	/**
+	 * A computer SysMan did not know may have been sent to the wrong installation because POB named the wrong
+	 * municipality, so it goes back to the lookup run to have POB read again. A FAILED computer named in the same call
+	 * keeps its municipality and goes straight to the dispatch run, as before.
+	 */
+	@Test
+	void retryComputersGivenUpOnSendsAComputerSysManDidNotKnowBackToTheLookup() {
+		final var serialNumbers = List.of("J123ABC", "K456DEF");
+		final var unknownToSysMan = computer("J123ABC", 5, "SysMan did not recognize the computer name").withAssetMunicipalityId("2260").withStatus(UNKNOWN_TO_SYSMAN);
+		final var failed = computer("K456DEF", 5, "Invalid target name").withAssetMunicipalityId("2281");
+
+		when(endOfLeaseComputerRepositoryMock.findByStatusInAndBatchMunicipalityIdAndSerialNumberIn(GIVEN_UP_ON, MUNICIPALITY_ID, serialNumbers))
+			.thenReturn(List.of(unknownToSysMan, failed));
+
+		endOfLeaseService.retryComputersGivenUpOn(MUNICIPALITY_ID, RetryEndOfLeaseComputersRequest.create().withSerialNumbers(serialNumbers));
+
+		assertThat(List.of(unknownToSysMan, failed))
+			.extracting(EndOfLeaseComputerEntity::getStatus, EndOfLeaseComputerEntity::getAssetMunicipalityId)
+			.containsExactly(
+				tuple(PENDING, null),
+				tuple(PENDING, "2281"));
+	}
+
+	/**
 	 * An empty list is the same ask as no list at all, and not a request to take nothing.
 	 */
 	@Test
 	void retryComputersGivenUpOnTreatsAnEmptyListAsEveryone() {
-		when(endOfLeaseComputerRepositoryMock.findByStatusInAndBatchMunicipalityId(GIVEN_UP_ON, MUNICIPALITY_ID)).thenReturn(emptyList());
+		when(endOfLeaseComputerRepositoryMock.findByStatusAndBatchMunicipalityId(FAILED, MUNICIPALITY_ID)).thenReturn(emptyList());
 
 		final var reset = endOfLeaseService.retryComputersGivenUpOn(MUNICIPALITY_ID, RetryEndOfLeaseComputersRequest.create().withSerialNumbers(emptyList()));
 
 		assertThat(reset).isZero();
-		verify(endOfLeaseComputerRepositoryMock).findByStatusInAndBatchMunicipalityId(GIVEN_UP_ON, MUNICIPALITY_ID);
+		verify(endOfLeaseComputerRepositoryMock).findByStatusAndBatchMunicipalityId(FAILED, MUNICIPALITY_ID);
 	}
 
 	private static EndOfLeaseComputerEntity computer(final String serialNumber, final int attempts, final String errorMessage) {

@@ -10,7 +10,7 @@ import java.util.Objects;
 public class RetryEndOfLeaseComputersRequest {
 
 	@ArraySchema(schema = @Schema(examples = "J123ABC", description = "Serial number of a computer to put back in the queue"),
-		arraySchema = @Schema(description = "The computers to put back in the queue. Left out, every computer the municipality has been given up on is taken"))
+		arraySchema = @Schema(description = "The computers to put back in the queue. Left out, every FAILED computer of the municipality is taken. A computer that is UNKNOWN_TO_SYSMAN is only taken when it is named here"))
 	// Capped because the serial numbers end up in one IN clause. A caller who sends their whole fleet gets a bad
 	// request rather than a query the database has to be talked out of.
 	@Size(max = 1000)

@@ -38,7 +38,7 @@ public class EndOfLeaseQueueHealthIndicator implements HealthIndicator {
 	private static final String DETAIL_REASON = "Reason";
 	private static final String DETAIL_WAITING_SINCE = "Waiting since";
 	private static final String DETAIL_SERIAL_NUMBER = "Oldest waiting serial number";
-	private static final String DETAIL_GIVEN_UP = "Given up on";
+	private static final String DETAIL_GIVEN_UP = "Failed";
 	private static final String DETAIL_LAST_FAILURE = "Last failure";
 
 	private final EndOfLeaseComputerRepository endOfLeaseComputerRepository;
@@ -146,6 +146,6 @@ public class EndOfLeaseQueueHealthIndicator implements HealthIndicator {
 	}
 
 	private static String givenUpReason(final long givenUp) {
-		return "%d computer(s) have been given up on and need a person to look at them".formatted(givenUp);
+		return "%d computer(s) are FAILED and need a person to look at them".formatted(givenUp);
 	}
 }

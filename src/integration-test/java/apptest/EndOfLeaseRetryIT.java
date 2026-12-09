@@ -37,8 +37,8 @@ class EndOfLeaseRetryIT extends AbstractAppTest {
 	private JdbcTemplate jdbcTemplate;
 
 	/**
-	 * A computer SysMan did not know is given up on as well, and comes back the same way, for the day it turns out to
-	 * have been our mistake rather than SysMan's. A computer that was not given up on is left as it is.
+	 * Without names only FAILED is taken. Computers SysMan did not know pile up by design, and most of them would only
+	 * fail the same way again while holding up the queue. A computer that was not given up on is left as it is.
 	 */
 	@Test
 	void test001_retryEveryComputerGivenUpOn() throws Exception {
@@ -57,10 +57,15 @@ class EndOfLeaseRetryIT extends AbstractAppTest {
 			.extracting("serial_number", "status", "attempts", "error_message")
 			.containsExactly(
 				tuple("J123ABC", "PENDING", 0, null),
-				tuple("K456DEF", "PENDING", 0, null),
+				tuple("K456DEF", "UNKNOWN_TO_SYSMAN", 5, "Gave up on serial number K456DEF"),
 				tuple("M000XYZ", "SENT", 5, "Gave up on serial number M000XYZ"));
 	}
 
+	/**
+	 * A computer SysMan did not know comes back when it is named, for the day it is back in SysMan or turns out to have
+	 * been our mistake. It goes back to the lookup run, so that a wrong municipality in POB can be put right before it
+	 * is sent again.
+	 */
 	@Test
 	void test002_retryANamedComputer() throws Exception {
 		givenAComputer("J123ABC", "2281", "UNKNOWN_TO_SYSMAN");
@@ -74,10 +79,10 @@ class EndOfLeaseRetryIT extends AbstractAppTest {
 			.sendRequest();
 
 		assertThat(computers())
-			.extracting("serial_number", "status", "attempts")
+			.extracting("serial_number", "status", "attempts", "asset_municipality_id")
 			.containsExactly(
-				tuple("J123ABC", "PENDING", 0),
-				tuple("K456DEF", "FAILED", 5));
+				tuple("J123ABC", "PENDING", 0, null),
+				tuple("K456DEF", "FAILED", 5, "2260"));
 	}
 
 	/**
@@ -104,7 +109,7 @@ class EndOfLeaseRetryIT extends AbstractAppTest {
 
 	private List<Map<String, Object>> computers() {
 		return jdbcTemplate.queryForList(
-			"select serial_number, status, attempts, error_message from end_of_lease_computer order by serial_number");
+			"select serial_number, status, attempts, error_message, asset_municipality_id from end_of_lease_computer order by serial_number");
 	}
 
 	private void givenAComputer(final String serialNumber, final String municipalityId, final String status) {
@@ -115,8 +120,8 @@ class EndOfLeaseRetryIT extends AbstractAppTest {
 			batchId, UUID.randomUUID().toString(), municipalityId, OffsetDateTime.now());
 
 		jdbcTemplate.update(
-			"insert into end_of_lease_computer (id, batch_id, serial_number, asset_tag, end_of_lease_date, status, attempts, error_message, created) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			UUID.randomUUID().toString(), batchId, serialNumber, "AB12345", LocalDate.of(2026, 11, 30), status, 5,
+			"insert into end_of_lease_computer (id, batch_id, serial_number, asset_tag, end_of_lease_date, status, asset_municipality_id, attempts, error_message, created) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			UUID.randomUUID().toString(), batchId, serialNumber, "AB12345", LocalDate.of(2026, 11, 30), status, "2260", 5,
 			"Gave up on serial number " + serialNumber, OffsetDateTime.now());
 	}
 }
