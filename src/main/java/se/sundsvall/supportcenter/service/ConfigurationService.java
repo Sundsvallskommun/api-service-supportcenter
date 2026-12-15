@@ -1,6 +1,7 @@
 package se.sundsvall.supportcenter.service;
 
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import se.sundsvall.dept44.problem.Problem;
@@ -46,10 +47,14 @@ public class ConfigurationService {
 		}
 	}
 
-	public String getSerialNumberId(final String pobKey, final String serialNumber) {
+	public Optional<String> findSerialNumberId(final String pobKey, final String serialNumber) {
 		return toConfigurationItemList(pobIntegration.getConfigurationItemsBySerialNumber(pobKey, serialNumber)).stream()
 			.filter(StringUtils::hasText)
-			.findAny()
+			.findAny();
+	}
+
+	public String getSerialNumberId(final String pobKey, final String serialNumber) {
+		return findSerialNumberId(pobKey, serialNumber)
 			.orElseThrow(() -> Problem.valueOf(BAD_REQUEST, format(SERIAL_NUMBER_ERROR_TEMPLATE, serialNumber)));
 	}
 }

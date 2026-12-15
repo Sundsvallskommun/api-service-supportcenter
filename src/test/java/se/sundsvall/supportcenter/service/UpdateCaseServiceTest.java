@@ -3,6 +3,7 @@ package se.sundsvall.supportcenter.service;
 import generated.client.pob.PobPayload;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +22,7 @@ import se.sundsvall.supportcenter.api.model.UpdateCaseRequest;
 import se.sundsvall.supportcenter.api.model.enums.NoteType;
 import se.sundsvall.supportcenter.integration.pob.POBIntegration;
 import se.sundsvall.supportcenter.service.processor.ProcessorInterface;
+import se.sundsvall.supportcenter.service.processor.SerialNumberProcessor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -39,11 +41,15 @@ import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConst
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.DEFAULT_TYPE;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_CASE_CATEGORY;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_CASE_STATUS;
+import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_CI_INFO;
+import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_CI_INFO2;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_CLOSURE_CODE;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_EXTERNAL_CASE_ID;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_ID;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_RESPONSIBLE;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_RESPONSIBLE_GROUP;
+import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.STATUS_CLOSED;
+import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.STATUS_SOLVED;
 
 @ExtendWith(MockitoExtension.class)
 class UpdateCaseServiceTest {
@@ -516,6 +522,23 @@ class UpdateCaseServiceTest {
 		verify(configurationServiceMock).validateCaseCategory(pobKey, caseCategory);
 		verify(configurationServiceMock).validateClosureCode(pobKey, closureCode);
 		verifyNoInteractions(pobIntegrationMock, falseProcessorMock, trueProcessorMock);
+	}
+
+	@Test
+	void updateCaseWhenAccessoriesSerialNumberIsMissingInPob() {
+		final var request = UpdateCaseRequest.create().withCaseStatus("DeliveredAccessories").withSerialNumber("serialNumber");
+
+		processorListSpy.add(new SerialNumberProcessor(pobIntegrationMock, configurationServiceMock));
+		when(configurationServiceMock.findSerialNumberId("pobKey", "serialNumber")).thenReturn(Optional.empty());
+
+		caseService.updateCase("pobKey", "12345", request);
+
+		verify(pobIntegrationMock, times(2)).updateCase(eq("pobKey"), pobPayloadCaptor.capture());
+		verifyNoMoreInteractions(pobIntegrationMock);
+		assertThat(pobPayloadCaptor.getAllValues())
+			.allSatisfy(pobPayload -> assertThat(pobPayload.getData()).doesNotContainKeys(KEY_CI_INFO, KEY_CI_INFO2))
+			.extracting(pobPayload -> pobPayload.getData().get(KEY_CASE_STATUS))
+			.containsExactly(STATUS_SOLVED, STATUS_CLOSED);
 	}
 
 	/**

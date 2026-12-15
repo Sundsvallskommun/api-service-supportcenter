@@ -78,6 +78,9 @@ public final class CaseMapperConstants {
 	public static final String NOTE_STATUS_PART = "Status: '%s'";
 	public static final String NOTE_DELIVERED = "Beställning levererad";
 	public static final String NOTE_DELIVERED_PART = "Beställning levererad. Stöldmärkning: '%s'";
+	public static final String NOTE_ACCESSORIES_SENT = "Beställningen är skickad";
+	public static final String NOTE_SERIAL_NUMBER_SENT_PART = ". %s är skickad";
+	public static final String NOTE_THEFT_MARKING_PART = ". Stöldmärkning: '%s'";
 	public static final String NOTE_HARDWARE_SWAP_PART = "%s har bytts mot %s";
 
 	// Custom status mapping (I.e. custom logic for different statuses)

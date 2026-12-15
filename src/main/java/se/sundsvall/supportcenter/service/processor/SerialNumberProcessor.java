@@ -3,6 +3,7 @@ package se.sundsvall.supportcenter.service.processor;
 import generated.client.pob.PobPayload;
 import java.util.HashMap;
 import java.util.Objects;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -17,6 +18,7 @@ import static java.util.Collections.emptyMap;
 import static java.util.Objects.nonNull;
 import static java.util.Optional.ofNullable;
 import static se.sundsvall.supportcenter.api.model.enums.NoteType.SOLUTION;
+import static se.sundsvall.supportcenter.service.SupportCenterStatus.DELIVERED_ACCESSORIES;
 import static se.sundsvall.supportcenter.service.SupportCenterStatus.RESOLVED;
 import static se.sundsvall.supportcenter.service.mapper.CommonMapper.toMemo;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_CASE_STATUS;
@@ -62,7 +64,12 @@ public class SerialNumberProcessor implements ProcessorInterface {
 			LOG.debug("SerialNumber provided in request, start processing 'preProcess'-logic: SerialNumber:'{}'", incomingSerialNumber);
 
 			// Get serialNumber ID (from /configurationitems)
-			final var serialNumberId = configurationService.getSerialNumberId(pobKey, incomingSerialNumber);
+			final var optionalSerialNumberId = findSerialNumberId(pobKey, updateCaseRequest, incomingSerialNumber);
+			if (optionalSerialNumberId.isEmpty()) {
+				LOG.info("Serial number '{}' is missing in POB, no configuration item is linked to case '{}'", incomingSerialNumber, caseId);
+				return;
+			}
+			final var serialNumberId = optionalSerialNumberId.get();
 
 			// Get current case.
 			final var fetchedCase = pobIntegration.getCase(pobKey, caseId);
@@ -83,6 +90,15 @@ public class SerialNumberProcessor implements ProcessorInterface {
 			LOG.debug("Adding serialNumberId:'{}' in '{}'", serialNumberId, KEY_CI_INFO);
 			pobPayload.getData().put(KEY_CI_INFO, serialNumberId);
 		});
+	}
+
+	private Optional<String> findSerialNumberId(String pobKey, UpdateCaseRequest updateCaseRequest, String serialNumber) {
+		// Accessories, e.g. screens, are not always registered in POB, and that must not stop the case from being closed.
+		if (DELIVERED_ACCESSORIES.getValue().equals(updateCaseRequest.getCaseStatus())) {
+			return configurationService.findSerialNumberId(pobKey, serialNumber);
+		}
+
+		return Optional.of(configurationService.getSerialNumberId(pobKey, serialNumber));
 	}
 
 	/**
