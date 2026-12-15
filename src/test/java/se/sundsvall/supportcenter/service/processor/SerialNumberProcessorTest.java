@@ -294,7 +294,7 @@ class SerialNumberProcessorTest {
 		processor.preProcess("pobKey", "12345", request, pobPayload);
 
 		assertThat(pobPayload.getData()).containsOnlyKeys(KEY_CASE_STATUS);
-		assertThat(output).contains("Serial number is missing in POB, no configuration item is linked to case '12345'");
+		assertThat(output).contains("Serial number 'serialNumber' is missing in POB, no configuration item is linked to case '12345'");
 		verifyNoInteractions(pobIntegrationMock);
 		verifyNoMoreInteractions(configurationServiceMock);
 	}

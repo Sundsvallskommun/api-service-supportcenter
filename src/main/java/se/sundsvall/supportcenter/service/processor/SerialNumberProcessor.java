@@ -66,7 +66,7 @@ public class SerialNumberProcessor implements ProcessorInterface {
 			// Get serialNumber ID (from /configurationitems)
 			final var optionalSerialNumberId = findSerialNumberId(pobKey, updateCaseRequest, incomingSerialNumber);
 			if (optionalSerialNumberId.isEmpty()) {
-				LOG.info("Serial number is missing in POB, no configuration item is linked to case '{}'", caseId);
+				LOG.info("Serial number '{}' is missing in POB, no configuration item is linked to case '{}'", incomingSerialNumber, caseId);
 				return;
 			}
 			final var serialNumberId = optionalSerialNumberId.get();
