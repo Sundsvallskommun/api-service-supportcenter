@@ -1,0 +1,44 @@
+{
+	"request": {
+		"headers": {
+			"Authorization": {
+				"equalTo": "xyz"
+			}
+		},
+		"method": "POST",
+		"bodyPatterns": [
+			{
+				"equalToJson": {
+					"Type": "Case",
+					"Links": [],
+					"Data": {
+						"ClosureCode": "Levererat Produkt - Service request",
+						"CaseStatus": "Solved",
+						"Id": "867421"
+					},
+					"Memo": {
+						"CaseInternalNotesCustom": {
+							"Extension": ".html",
+							"HandleSeparators": true,
+							"Style": "2",
+							"IsValidForWeb": true,
+							"Memo": "Delivered"
+						},
+						"Solution": {
+							"Extension": ".html",
+							"HandleSeparators": true,
+							"Style": "2",
+							"IsValidForWeb": false,
+							"Memo": "Beställningen är skickad. DOESNTEXIST är skickad"
+						}
+					}
+				}
+			}
+		],
+		"urlPath": "/pob/cases"
+	},
+	"response": {
+		"status": 200
+	},
+	"name": "pob-update-case-updateCase-firstcall"
+}

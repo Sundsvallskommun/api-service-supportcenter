@@ -4,24 +4,35 @@ import generated.client.pob.PobMemo;
 import generated.client.pob.PobPayload;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.stereotype.Component;
+import se.sundsvall.dept44.problem.Problem;
 import se.sundsvall.supportcenter.api.model.UpdateCaseRequest;
 import se.sundsvall.supportcenter.integration.pob.POBIntegration;
 import se.sundsvall.supportcenter.service.ConfigurationService;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.http.HttpStatus.BAD_GATEWAY;
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static se.sundsvall.supportcenter.api.model.enums.NoteType.SOLUTION;
+import static se.sundsvall.supportcenter.service.SupportCenterStatus.DELIVERED_ACCESSORIES;
 import static se.sundsvall.supportcenter.service.SupportCenterStatus.RESOLVED;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_CASE_STATUS;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_CI_INFO;
@@ -270,6 +281,74 @@ class SerialNumberProcessorTest {
 
 		// Verification
 		assertThat(pobPayload.getMemo()).doesNotContainKey(SOLUTION.toValue());
+	}
+
+	@Test
+	@ExtendWith(OutputCaptureExtension.class)
+	void preProcessWhenAccessoriesSerialNumberIsMissingInPob(final CapturedOutput output) {
+		final var request = UpdateCaseRequest.create().withCaseStatus(DELIVERED_ACCESSORIES.getValue()).withSerialNumber("serialNumber");
+		final var pobPayload = new PobPayload().data(new HashMap<>(Map.of(KEY_CASE_STATUS, STATUS_SOLVED)));
+
+		when(configurationServiceMock.findSerialNumberId("pobKey", "serialNumber")).thenReturn(Optional.empty());
+
+		processor.preProcess("pobKey", "12345", request, pobPayload);
+
+		assertThat(pobPayload.getData()).containsOnlyKeys(KEY_CASE_STATUS);
+		assertThat(output).contains("Serial number is missing in POB, no configuration item is linked to case '12345'");
+		verifyNoInteractions(pobIntegrationMock);
+		verifyNoMoreInteractions(configurationServiceMock);
+	}
+
+	@Test
+	void preProcessWhenAccessoriesSerialNumberExistsAndCaseHasNoHardware() {
+		final var request = UpdateCaseRequest.create().withCaseStatus(DELIVERED_ACCESSORIES.getValue()).withSerialNumber("serialNumber");
+		final var pobPayload = new PobPayload().data(new HashMap<>());
+
+		when(configurationServiceMock.findSerialNumberId("pobKey", "serialNumber")).thenReturn(Optional.of("123456789"));
+		when(pobIntegrationMock.getCase("pobKey", "12345")).thenReturn(new PobPayload());
+
+		processor.preProcess("pobKey", "12345", request, pobPayload);
+
+		assertThat(pobPayload.getData()).containsOnly(Map.entry(KEY_CI_INFO, "123456789"));
+	}
+
+	@Test
+	void preProcessWhenAccessoriesSerialNumberExistsAndCaseHasOtherHardware() {
+		final var request = UpdateCaseRequest.create().withCaseStatus(DELIVERED_ACCESSORIES.getValue()).withSerialNumber("serialNumber");
+		final var pobPayload = new PobPayload().data(new HashMap<>());
+
+		when(configurationServiceMock.findSerialNumberId("pobKey", "serialNumber")).thenReturn(Optional.of("123456789"));
+		when(pobIntegrationMock.getCase("pobKey", "12345")).thenReturn(existingCase("xxx-111", null));
+
+		processor.preProcess("pobKey", "12345", request, pobPayload);
+
+		assertThat(pobPayload.getData()).containsOnly(Map.entry(KEY_CI_INFO2, "123456789"));
+	}
+
+	@Test
+	void preProcessWhenAccessoriesLookupFails() {
+		final var request = UpdateCaseRequest.create().withCaseStatus(DELIVERED_ACCESSORIES.getValue()).withSerialNumber("serialNumber");
+		final var problem = Problem.valueOf(BAD_GATEWAY, "POB failed");
+
+		when(configurationServiceMock.findSerialNumberId("pobKey", "serialNumber")).thenThrow(problem);
+
+		assertThatThrownBy(() -> processor.preProcess("pobKey", "12345", request, pobPayloadMock)).isSameAs(problem);
+		verifyNoInteractions(pobIntegrationMock, pobPayloadMock);
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = {
+		"Delivered", "DeliveredIT", "Resolved"
+	})
+	void preProcessWhenSerialNumberIsMissingInPobForOtherStatuses(final String caseStatus) {
+		final var request = UpdateCaseRequest.create().withCaseStatus(caseStatus).withSerialNumber("serialNumber");
+		final var problem = Problem.valueOf(BAD_REQUEST, "No ID for serialNumber");
+
+		when(configurationServiceMock.getSerialNumberId("pobKey", "serialNumber")).thenThrow(problem);
+
+		assertThatThrownBy(() -> processor.preProcess("pobKey", "12345", request, pobPayloadMock)).isSameAs(problem);
+		verifyNoInteractions(pobIntegrationMock, pobPayloadMock);
 	}
 
 	/**

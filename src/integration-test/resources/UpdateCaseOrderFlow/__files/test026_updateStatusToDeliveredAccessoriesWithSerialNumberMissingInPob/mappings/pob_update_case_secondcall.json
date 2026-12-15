@@ -1,0 +1,28 @@
+{
+	"request": {
+		"headers": {
+			"Authorization": {
+				"equalTo": "xyz"
+			}
+		},
+		"method": "POST",
+		"bodyPatterns": [
+			{
+				"equalToJson": {
+					"Type": "Case",
+					"Links": [],
+					"Data": {
+						"CaseStatus": "Closed",
+						"Id": "867421"
+					},
+					"Memo": null
+				}
+			}
+		],
+		"urlPath": "/pob/cases"
+	},
+	"response": {
+		"status": 200
+	},
+	"name": "pob-update-case-updateCase-secondcall"
+}

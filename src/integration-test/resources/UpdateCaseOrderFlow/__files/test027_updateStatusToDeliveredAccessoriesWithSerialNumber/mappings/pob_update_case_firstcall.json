@@ -1,0 +1,46 @@
+{
+	"request": {
+		"headers": {
+			"Authorization": {
+				"equalTo": "xyz"
+			}
+		},
+		"method": "POST",
+		"bodyPatterns": [
+			{
+				"equalToJson": {
+					"Type": "Case",
+					"Links": [],
+					"Data": {
+						"ClosureCode": "Levererat Produkt - Service request",
+						"CaseStatus": "Solved",
+						"CIInfo2.Ci": "867403",
+						"Virtual.Shop_CI_Name": "WB12345NY",
+						"Id": "867422"
+					},
+					"Memo": {
+						"CaseInternalNotesCustom": {
+							"Extension": ".html",
+							"HandleSeparators": true,
+							"Style": "2",
+							"IsValidForWeb": true,
+							"Memo": "Delivered"
+						},
+						"Solution": {
+							"Extension": ".html",
+							"HandleSeparators": true,
+							"Style": "2",
+							"IsValidForWeb": false,
+							"Memo": "Beställningen är skickad. FRGDZ1J är skickad. Stöldmärkning: 'WB12345NY'"
+						}
+					}
+				}
+			}
+		],
+		"urlPath": "/pob/cases"
+	},
+	"response": {
+		"status": 200
+	},
+	"name": "pob-update-case-updateCase-firstcall"
+}

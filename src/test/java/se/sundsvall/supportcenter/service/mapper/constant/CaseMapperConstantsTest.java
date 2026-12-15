@@ -87,6 +87,9 @@ class CaseMapperConstantsTest {
 		assertThat(CaseMapperConstants.NOTE_STATUS_PART).isEqualTo("Status: '%s'");
 		assertThat(CaseMapperConstants.NOTE_DELIVERED).isEqualTo("Beställning levererad");
 		assertThat(CaseMapperConstants.NOTE_DELIVERED_PART).isEqualTo("Beställning levererad. Stöldmärkning: '%s'");
+		assertThat(CaseMapperConstants.NOTE_ACCESSORIES_SENT).isEqualTo("Beställningen är skickad");
+		assertThat(CaseMapperConstants.NOTE_SERIAL_NUMBER_SENT_PART).isEqualTo(". %s är skickad");
+		assertThat(CaseMapperConstants.NOTE_THEFT_MARKING_PART).isEqualTo(". Stöldmärkning: '%s'");
 	}
 
 	@Test

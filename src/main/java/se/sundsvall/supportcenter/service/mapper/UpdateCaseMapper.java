@@ -19,6 +19,7 @@ import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
 import static java.util.Optional.ofNullable;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
+import static se.sundsvall.supportcenter.service.SupportCenterStatus.DELIVERED_ACCESSORIES;
 import static se.sundsvall.supportcenter.service.SupportCenterStatus.DELIVERED_IT;
 import static se.sundsvall.supportcenter.service.mapper.CommonMapper.toMemo;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.CUSTOM_STATUS_MAP;
@@ -34,9 +35,12 @@ import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConst
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_RESPONSIBLE;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_RESPONSIBLE_GROUP;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.KEY_SHOP_CI_NAME;
+import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.NOTE_ACCESSORIES_SENT;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.NOTE_DELIVERED;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.NOTE_DELIVERED_PART;
+import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.NOTE_SERIAL_NUMBER_SENT_PART;
 import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.NOTE_STATUS_PART;
+import static se.sundsvall.supportcenter.service.mapper.constant.CaseMapperConstants.NOTE_THEFT_MARKING_PART;
 
 public final class UpdateCaseMapper {
 
@@ -73,7 +77,7 @@ public final class UpdateCaseMapper {
 					dataMap.putAll(customStatusMapping.getAttributes());
 
 					// Create note if status note type has been set in the custom mapping in CaseMapperConstants class
-					final var statusNote = createStatusNote(customStatusMapping.getStatusNoteType(), updateCaseRequest.getCaseStatus(), (String) dataMap.get(KEY_SHOP_CI_NAME));
+					final var statusNote = createStatusNote(customStatusMapping.getStatusNoteType(), updateCaseRequest, (String) dataMap.get(KEY_SHOP_CI_NAME));
 
 					return new PobPayload()
 						.links(emptyList())
@@ -89,7 +93,7 @@ public final class UpdateCaseMapper {
 			.links(emptyList())
 			.type(DEFAULT_TYPE)
 			.data(toData(caseId, updateCaseRequest))
-			.memo(toMemos(createStatusNote(NoteType.WORKNOTE, updateCaseRequest.getCaseStatus(), null), toMemo(updateCaseRequest.getNote()))));
+			.memo(toMemos(createStatusNote(NoteType.WORKNOTE, updateCaseRequest, null), toMemo(updateCaseRequest.getNote()))));
 	}
 
 	private static Map<String, Object> toData(String caseId, UpdateCaseRequest updateCaseRequest) {
@@ -153,28 +157,32 @@ public final class UpdateCaseMapper {
 	/**
 	 * Creates a note of note type
 	 * 
-	 * @param  noteType   the notetype to use
-	 * @param  caseStatus the status to be used
-	 * @param  ciName     the CI name (i.e. hardware name or IMEI number) to include in the delivered note
-	 * @return            a note instance representing sent in parameters
+	 * @param  noteType          the notetype to use
+	 * @param  updateCaseRequest the request with the status to be used
+	 * @param  ciName            the CI name (i.e. hardware name or IMEI number) to include in the delivered note
+	 * @return                   a note instance representing sent in parameters
 	 */
-	private static Note createStatusNote(NoteType noteType, String caseStatus, String ciName) {
+	private static Note createStatusNote(NoteType noteType, UpdateCaseRequest updateCaseRequest, String ciName) {
 		if (isNull(noteType)) {
 			return null;
 		}
 
-		return Note.create().withType(noteType).withText(createStatusNoteText(caseStatus, ciName));
+		return Note.create().withType(noteType).withText(createStatusNoteText(updateCaseRequest, ciName));
 	}
 
 	/**
 	 * Creates the text of the status note. A delivered status gets a delivery text, with the theft marking when the CI
-	 * name is known, and every other status gets the status itself.
+	 * name is known, and every other status gets the status itself. Delivered accessories have a text of their own.
 	 *
-	 * @param  caseStatus the status to be used
-	 * @param  ciName     the CI name (i.e. hardware name or IMEI number) to include in the delivered note
-	 * @return            the text of the status note
+	 * @param  updateCaseRequest the request with the status to be used
+	 * @param  ciName            the CI name (i.e. hardware name or IMEI number) to include in the delivered note
+	 * @return                   the text of the status note
 	 */
-	private static String createStatusNoteText(String caseStatus, String ciName) {
+	private static String createStatusNoteText(UpdateCaseRequest updateCaseRequest, String ciName) {
+		final var caseStatus = updateCaseRequest.getCaseStatus();
+		if (DELIVERED_ACCESSORIES.getValue().equals(caseStatus)) {
+			return createAccessoriesNoteText(updateCaseRequest.getSerialNumber(), ciName);
+		}
 		if (!DELIVERED_STATUSES.contains(caseStatus)) {
 			return format(NOTE_STATUS_PART, caseStatus);
 		}
@@ -183,5 +191,17 @@ public final class UpdateCaseMapper {
 		}
 
 		return NOTE_DELIVERED;
+	}
+
+	private static String createAccessoriesNoteText(String serialNumber, String ciName) {
+		final var text = new StringBuilder(NOTE_ACCESSORIES_SENT);
+		if (isNotBlank(serialNumber)) {
+			text.append(format(NOTE_SERIAL_NUMBER_SENT_PART, serialNumber));
+		}
+		if (isNotBlank(ciName)) {
+			text.append(format(NOTE_THEFT_MARKING_PART, ciName));
+		}
+
+		return text.toString();
 	}
 }

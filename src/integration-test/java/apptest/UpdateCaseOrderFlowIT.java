@@ -326,4 +326,28 @@ class UpdateCaseOrderFlowIT extends AbstractAppTest {
 			.withExpectedResponseStatus(NO_CONTENT)
 			.sendRequestAndVerifyResponse();
 	}
+
+	@Test
+	void test026_updateStatusToDeliveredAccessoriesWithSerialNumberMissingInPob() {
+
+		setupCall()
+			.withServicePath(PATH + "/867421")
+			.withHttpMethod(PATCH)
+			.withHeader(POBKEY_HEADER_NAME, POBKEY_HEADER_VALUE)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(NO_CONTENT)
+			.sendRequestAndVerifyResponse();
+	}
+
+	@Test
+	void test027_updateStatusToDeliveredAccessoriesWithSerialNumber() {
+
+		setupCall()
+			.withServicePath(PATH + "/867422")
+			.withHttpMethod(PATCH)
+			.withHeader(POBKEY_HEADER_NAME, POBKEY_HEADER_VALUE)
+			.withRequest(REQUEST_FILE)
+			.withExpectedResponseStatus(NO_CONTENT)
+			.sendRequestAndVerifyResponse();
+	}
 }

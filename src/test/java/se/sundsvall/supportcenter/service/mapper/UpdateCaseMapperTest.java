@@ -5,7 +5,6 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import se.sundsvall.supportcenter.api.model.Note;
 import se.sundsvall.supportcenter.api.model.UpdateCaseRequest;
 import se.sundsvall.supportcenter.api.model.enums.NoteType;
@@ -93,10 +92,11 @@ class UpdateCaseMapperTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = {
-		"Delivered", "DeliveredAccessories"
+	@CsvSource(delimiter = '|', quoteCharacter = '"', value = {
+		"Delivered            | Beställning levererad. Stöldmärkning: 'hardwareName'",
+		"DeliveredAccessories | Beställningen är skickad. Stöldmärkning: 'hardwareName'"
 	})
-	void toPobPayloadsWhenStatusIsDelivered(final String caseStatus) {
+	void toPobPayloadsWhenStatusIsDelivered(final String caseStatus, final String expectedStatusNote) {
 
 		// Parameter values.
 		final var caseId = "caseId";
@@ -148,7 +148,7 @@ class UpdateCaseMapperTest {
 		assertThat(firstResult.getMemo().get(NoteType.PROBLEM.toValue()).getHandleSeparators()).isTrue();
 		assertThat(firstResult.getMemo().get(NoteType.PROBLEM.toValue()).getIsValidForWeb()).isFalse();
 		assertThat(firstResult.getMemo().get(NoteType.PROBLEM.toValue()).getStyle()).isEqualTo(PobMemo.StyleEnum.NUMBER_2);
-		assertThat(firstResult.getMemo().get(CUSTOM_STATUS_MAP.get(caseStatus).getFirst().getStatusNoteType().toValue()).getMemo()).isEqualTo("Beställning levererad. Stöldmärkning: 'hardwareName'");
+		assertThat(firstResult.getMemo().get(CUSTOM_STATUS_MAP.get(caseStatus).getFirst().getStatusNoteType().toValue()).getMemo()).isEqualTo(expectedStatusNote);
 		assertThat(firstResult.getMemo().get(CUSTOM_STATUS_MAP.get(caseStatus).getFirst().getStatusNoteType().toValue()).getExtension()).isEqualTo(".html");
 		assertThat(firstResult.getMemo().get(CUSTOM_STATUS_MAP.get(caseStatus).getFirst().getStatusNoteType().toValue()).getHandleSeparators()).isTrue();
 		assertThat(firstResult.getMemo().get(CUSTOM_STATUS_MAP.get(caseStatus).getFirst().getStatusNoteType().toValue()).getIsValidForWeb()).isFalse();
@@ -370,10 +370,11 @@ class UpdateCaseMapperTest {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = {
-		"Delivered", "DeliveredAccessories"
+	@CsvSource(delimiter = '|', value = {
+		"Delivered            | Beställning levererad",
+		"DeliveredAccessories | Beställningen är skickad"
 	})
-	void toPobPayloadsWhenStatusIsDeliveredWithoutHardwareNameAndImeiNumber(final String caseStatus) {
+	void toPobPayloadsWhenStatusIsDeliveredWithoutHardwareNameAndImeiNumber(final String caseStatus, final String expectedStatusNote) {
 
 		// Parameter values.
 		final var caseId = "caseId";
@@ -390,8 +391,59 @@ class UpdateCaseMapperTest {
 		final var secondResult = resultList.getLast();
 
 		assertThat(firstResult.getData()).doesNotContainKey(KEY_SHOP_CI_NAME);
-		assertThat(firstResult.getMemo().get(NoteType.SOLUTION.toValue()).getMemo()).isEqualTo("Beställning levererad");
+		assertThat(firstResult.getMemo().get(NoteType.SOLUTION.toValue()).getMemo()).isEqualTo(expectedStatusNote);
 		assertThat(secondResult.getData()).containsEntry(KEY_CASE_STATUS, CUSTOM_STATUS_MAP.get(caseStatus).get(1).getAttributes().get(KEY_CASE_STATUS));
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', quoteCharacter = '"', nullValues = "null", value = {
+		"null   | null    | null | Beställningen är skickad",
+		"\" \"    | null    | null | Beställningen är skickad",
+		"ABC123 | null    | null | Beställningen är skickad. ABC123 är skickad",
+		"null   | WB12345 | null | Beställningen är skickad. Stöldmärkning: 'WB12345'",
+		"ABC123 | WB12345 | null | Beställningen är skickad. ABC123 är skickad. Stöldmärkning: 'WB12345'",
+		"ABC123 | null    | 7025 | Beställningen är skickad. ABC123 är skickad. Stöldmärkning: '7025'"
+	})
+	void toPobPayloadsWhenStatusIsDeliveredAccessories(final String serialNumber, final String hardwareName, final String imeiNumber, final String expectedSolution) {
+		final var updateCaseRequest = UpdateCaseRequest.create()
+			.withCaseStatus("DeliveredAccessories")
+			.withSerialNumber(serialNumber)
+			.withHardwareName(hardwareName)
+			.withImeiNumber(imeiNumber);
+
+		final var result = UpdateCaseMapper.toPobPayloads("caseId", updateCaseRequest).getFirst();
+
+		assertThat(result.getMemo().get(NoteType.SOLUTION.toValue()).getMemo()).isEqualTo(expectedSolution);
+	}
+
+	@Test
+	void toPobPayloadsWhenStatusIsDeliveredAccessoriesAndSupplierSentSolution() {
+		final var updateCaseRequest = UpdateCaseRequest.create()
+			.withCaseStatus("DeliveredAccessories")
+			.withSerialNumber("ABC123")
+			.withNote(Note.create().withType(NoteType.SOLUTION).withText("noteText"));
+
+		final var result = UpdateCaseMapper.toPobPayloads("caseId", updateCaseRequest).getFirst();
+
+		assertThat(result.getMemo().get(NoteType.SOLUTION.toValue()).getMemo()).isEqualTo("noteText | Beställningen är skickad. ABC123 är skickad");
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', quoteCharacter = '"', nullValues = "null", value = {
+		"Delivered   | Solution                | null    | Beställning levererad",
+		"Delivered   | Solution                | WB12345 | Beställning levererad. Stöldmärkning: 'WB12345'",
+		"DeliveredIT | CaseInternalNotesCustom | null    | Beställning levererad",
+		"DeliveredIT | CaseInternalNotesCustom | WB12345 | Beställning levererad. Stöldmärkning: 'WB12345'"
+	})
+	void toPobPayloadsDoesNotAddSerialNumberToNoteForComputers(final String caseStatus, final String memoKey, final String hardwareName, final String expectedStatusNote) {
+		final var updateCaseRequest = UpdateCaseRequest.create()
+			.withCaseStatus(caseStatus)
+			.withSerialNumber("ABC123")
+			.withHardwareName(hardwareName);
+
+		final var result = UpdateCaseMapper.toPobPayloads("caseId", updateCaseRequest).getFirst();
+
+		assertThat(result.getMemo().get(memoKey).getMemo()).isEqualTo(expectedStatusNote);
 	}
 
 	@ParameterizedTest

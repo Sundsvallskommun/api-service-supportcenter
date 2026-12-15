@@ -1,0 +1,30 @@
+{
+	"request": {
+		"headers": {
+			"Authorization": {
+				"equalTo": "xyz"
+			}
+		},
+		"method": "POST",
+		"bodyPatterns": [
+			{
+				"equalToJson": {
+					"Type": "Case",
+					"Links": [],
+					"Data": {
+						"CaseStatus": "Closed",
+						"CIInfo2.Ci": "867403",
+						"Virtual.Shop_CI_Name": "WB12345NY",
+						"Id": "867422"
+					},
+					"Memo": null
+				}
+			}
+		],
+		"urlPath": "/pob/cases"
+	},
+	"response": {
+		"status": 200
+	},
+	"name": "pob-update-case-updateCase-secondcall"
+}
